@@ -55,7 +55,6 @@ function Theme() {
   );
 }
 const Admin = lazy(() => import("./components/AdminView"));
-const CarGame = lazy(() => import("./components/CarGame"));
 const nav: Record<string, string> = {
   home: "Home",
   research: "Research",
@@ -300,7 +299,6 @@ function Site({ d, path }: { d: Data; path: string }) {
       (nav[page] || "Portfolio") + " | Poojitha Dilshan Jayathilaka";
   }, [page]);
   const [open, toggle] = useState(false),
-    [game, play] = useState(false),
     [q, query] = useState(""),
     [filter, select] = useState("");
   const s = settings(d),
@@ -806,24 +804,28 @@ function Site({ d, path }: { d: Data; path: string }) {
       <main key={path} className={"wrap " + (page === "home" ? "" : "inner")}>
         {body}
       </main>
-      <footer>
-        <div className="wrap split">
-          <div>
-            <b>Poojitha Dilshan Jayathilaka</b>
-            {social}
+      <footer className="professional-footer">
+        <div className="wrap">
+          <div className="split footer-main">
+            <div>
+              <b>Poojitha Dilshan Jayathilaka</b>
+              <p>Mechatronics &amp; Agricultural Research</p>
+              {social}
+            </div>
+            <div className="actions footer-links">
+              <a href="#research">Research</a>
+              <a href="#projects">Projects</a>
+              <a href="#contact">Contact</a>
+              <button onClick={() => window.scrollTo(0, 0)}>Back to top ↑</button>
+            </div>
           </div>
-          <div className="actions">
-            <button onClick={() => play(true)}>Play a game</button>
+          <div className="split footer-legal">
+            <span>© {new Date().getFullYear()} Poojitha Dilshan Jayathilaka. All rights reserved.</span>
             <a href="#admin">Admin</a>
-            <button onClick={() => window.scrollTo(0, 0)}>Back to top ↑</button>
           </div>
+          <p className="footer-credit">Third-party research figures remain the property of their respective rights holders.</p>
         </div>
       </footer>
-      {game && (
-        <Suspense fallback={null}>
-          <CarGame onClose={() => play(false)} />
-        </Suspense>
-      )}
     </>
   );
 }
