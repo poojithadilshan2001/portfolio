@@ -303,7 +303,7 @@ export default function DesmenView({ onNavigate }: DesmenViewProps) {
         if (row.key === 'profile_photo_url') setProfileUrl(row.value || null);
       }
 
-      const rows = (projData || []) as Omit<DesmenProject, 'cover' | 'our_role' | 'technologies' | 'project_type'> & { our_role: string | null; technologies: string | null; project_type: string | null }[];
+      const rows = (projData || []) as Omit<DesmenProject, "cover">[];
       const withCovers = rows.map((p) => {
         const items = (mediaData || []).filter((m) => m.entity_id === p.id);
         const cover = items.find((m) => m.is_cover) || items[0] || null;

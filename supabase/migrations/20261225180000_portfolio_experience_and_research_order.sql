@@ -1,0 +1,10 @@
+alter table public.researches add column if not exists sort_order integer not null default 0, add column if not exists status text not null default '';
+alter table public.subprojects add column if not exists tools text not null default '', add column if not exists status text not null default '';
+create table public.work_experience (id uuid primary key default gen_random_uuid(), role text not null, org text not null, period text not null, description text not null, sort_order integer not null default 0);
+alter table public.work_experience enable row level security;
+revoke all on table public.work_experience from anon,authenticated;
+grant select on table public.work_experience to anon,authenticated;
+grant insert,update,delete on table public.work_experience to authenticated;
+create policy public_work on public.work_experience for select to anon,authenticated using (true);
+create policy edit_work on public.work_experience for all to authenticated using (exists(select 1 from public.portfolio_editors where user_id=(select auth.uid()))) with check (exists(select 1 from public.portfolio_editors where user_id=(select auth.uid())));
+notify pgrst, 'reload schema';
