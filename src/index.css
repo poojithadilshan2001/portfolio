@@ -934,3 +934,14 @@ nav a[aria-current]:after,
     }
   }
 }
+
+/* Academic portfolio footer */
+.professional-footer { border-top: 1px solid var(--rule); padding: 36px 0 20px; color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.professional-footer .footer-main { align-items: flex-start; gap: 24px; }
+.professional-footer b { font-size: 1.125rem; font-weight: 650; letter-spacing: -0.015em; }
+.professional-footer p { margin: 6px 0 14px; font-size: .875rem; line-height: 1.6; }
+.professional-footer .footer-links { font-size: .875rem; font-weight: 500; gap: 18px; }
+.professional-footer .footer-links a, .professional-footer .footer-links button { min-height: 44px; display: inline-flex; align-items: center; }
+.professional-footer .footer-legal { border-top: 1px solid var(--rule); margin-top: 24px; padding-top: 16px; font-size: .8125rem; color: var(--muted); gap: 12px; }
+.professional-footer .footer-credit { font-size: .75rem; margin: 8px 0 0; }
+@media(max-width: 600px) { .professional-footer .footer-main { flex-direction: column; } .professional-footer .footer-links { gap: 12px 18px; } }
