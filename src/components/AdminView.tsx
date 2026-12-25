@@ -50,6 +50,27 @@ function checked<T>(r: { error: unknown; data: T }) {
   if (r.error) throw r.error;
   return r.data;
 }
+async function preview(file: Blob) {
+  if (!file.type.startsWith("image/")) return null;
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas"),
+      scale = Math.min(1, 800 / Math.max(image.width, image.height));
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas
+      .getContext("2d")!
+      .drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", 0.82),
+    );
+    if (!blob || blob.size >= file.size) return null;
+    return (await upload(new File([blob], "preview.webp", { type: blob.type })))
+      .media_url;
+  } finally {
+    image.close();
+  }
+}
 async function upload(f: File, pdf = false) {
   if (
     !(pdf ? f.type === "application/pdf" : files.split(",").includes(f.type)) ||
@@ -161,7 +182,8 @@ function Workspace() {
             cv = form.get("cv") as File;
           if (photo.size) {
             const f = await upload(photo);
-            values.profile_photo_url = f.media_url;
+            values.profile_photo_url =
+              (await preview(photo).catch(() => null)) || f.media_url;
             values.profile_media_type = f.media_type;
           }
           if (cv.size)
@@ -233,6 +255,7 @@ function Workspace() {
         say("Uploading " + (rows.length + 1) + " of " + batch.length + "…");
         rows.push({
           ...(await upload(f)),
+          preview_url: await preview(f).catch(() => null),
           entity_type: types[table],
           entity_id: owner.id,
           sort_order:
@@ -409,7 +432,12 @@ function Workspace() {
                 <label key={k}>
                   {labels[k] || k.replace(/_/g, " ")}
                   {attr.required ? " *" : ""}
-                  {k.startsWith("pick") ? (
+                  {k === "status" && table === "researches" ? (
+                    <select {...attr} defaultValue={row.status || "Ongoing"}>
+                      <option>Ongoing</option>
+                      <option>Completed</option>
+                    </select>
+                  ) : k.startsWith("pick") ? (
                     <select {...attr}>
                       <option value="">Automatic</option>
                       {[...data.subprojects, ...data.desmen_projects].map(
@@ -472,6 +500,36 @@ function Workspace() {
           {!profile && row.id && (
             <section className="block">
               <h2>Photos and videos</h2>
+              <p>
+                Originals are kept for full-screen viewing. New photos get
+                smaller WebP previews when possible.
+              </p>
+              {pics.some((m) => !m.preview_url && m.media_type === "image") && (
+                <button
+                  className="btn line"
+                  onClick={() =>
+                    run(async () => {
+                      for (const m of pics.filter(
+                        (x) => !x.preview_url && x.media_type === "image",
+                      )) {
+                        const r = await fetch(m.media_url);
+                        if (!r.ok) throw Error("Image unavailable");
+                        const url = await preview(await r.blob());
+                        checked(
+                          await supabase
+                            .from("entity_media")
+                            .update({ preview_url: url || m.media_url })
+                            .eq("id", m.id)
+                            .select("id")
+                            .single(),
+                        );
+                      }
+                    }, "Previews updated.")
+                  }
+                >
+                  Optimize existing photos
+                </button>
+              )}
               <label className="panel">
                 <ImagePlus /> Add files (JPEG, PNG, WebP, GIF, MP4 or WebM)
                 <input
@@ -489,7 +547,11 @@ function Workspace() {
                   {m.media_type === "video" ? (
                     <video src={m.media_url} controls />
                   ) : (
-                    <img alt={m.caption || "Photo"} src={m.media_url} />
+                    <img
+                      loading="lazy"
+                      alt={m.caption || "Photo"}
+                      src={m.preview_url || m.media_url}
+                    />
                   )}
                   <div>
                     <form

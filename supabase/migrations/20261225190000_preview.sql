@@ -1,0 +1,1 @@
+alter table entity_media add column if not exists preview_url text;

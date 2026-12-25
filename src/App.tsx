@@ -34,14 +34,34 @@ import {
   defaults,
 } from "./content";
 import { supabase } from "./lib/supabase";
+function Theme() {
+  const [dark, set] = useState(
+    document.documentElement.dataset.theme === "dark",
+  );
+  return (
+    <button
+      type="button"
+      className="switcher"
+      aria-label={dark ? "Light mode" : "Dark mode"}
+      title={dark ? "Light mode" : "Dark mode"}
+      onClick={() => {
+        document.documentElement.dataset.theme = dark ? "light" : "dark";
+        set(!dark);
+        localStorage.setItem("pd-mode", dark ? "light" : "dark");
+      }}
+    >
+      {dark ? "☀" : "☾"}
+    </button>
+  );
+}
 const Admin = lazy(() => import("./components/AdminView"));
 const CarGame = lazy(() => import("./components/CarGame"));
 const nav: Record<string, string> = {
   home: "Home",
   research: "Research",
   projects: "Projects",
-  about: "Experience",
-  desmen: "Services",
+  about: "About me",
+  desmen: "DESMEN",
   gallery: "Gallery",
   contact: "Contact",
 };
@@ -72,6 +92,7 @@ function Visual({
   alt: string;
   large?: boolean;
 }) {
+  const [original, fallback] = useState(false);
   const [fail, bad] = useState(false);
   if (fail || !safe(item.media_url))
     return <span className="missing">Preview unavailable</span>;
@@ -87,10 +108,15 @@ function Visual({
     />
   ) : (
     <img
-      src={item.media_url}
+      src={
+        large || original
+          ? item.media_url
+          : safe(item.preview_url) || item.media_url
+      }
+      decoding="async"
       alt={alt}
       loading={large ? "eager" : "lazy"}
-      onError={() => bad(true)}
+      onError={() => (original ? bad(true) : fallback(true))}
     />
   );
 }
@@ -342,25 +368,30 @@ function Site({ d, path }: { d: Data; path: string }) {
       </a>
     );
   };
+  const [stage, changeStage] = useState("All");
   const studies = (limit?: number) =>
-    d.researches.slice(0, limit).map((r, i) => (
-      <a key={r.id} className="study" href={"#research/" + r.id}>
-        <b className="num">{String(i + 1).padStart(2, "0")}</b>
-        <div>
-          <small>
-            {r.status || "Research"} · {r.period}
-          </small>
-          <h2>{r.title}</h2>
-          <p>{r.description}</p>
-        </div>
-        {media(d, r).length > 0 && (
-          <div className="mini">
-            <Visual item={media(d, r)[0]} alt={r.title} />
+    d.researches
+      .filter((x) => limit || stage === "All" || x.status === stage)
+      .slice(0, limit)
+      .map((r, i) => (
+        <a key={r.id} className="study" href={"#research/" + r.id}>
+          <b className="num">{String(i + 1).padStart(2, "0")}</b>
+          <div>
+            <small>
+              <strong className="stage">{r.status || "Research"}</strong>{" "}
+              {r.period}
+            </small>
+            <h2>{r.title}</h2>
+            <p>{r.description}</p>
           </div>
-        )}
-        <ArrowUpRight />
-      </a>
-    ));
+          {media(d, r).length > 0 && (
+            <div className="mini">
+              <Visual item={media(d, r)[0]} alt={r.title} />
+            </div>
+          )}
+          <ArrowUpRight />
+        </a>
+      ));
   const experience = d.work_experience.map((x) => (
     <article className="job" key={x.id}>
       <small>{x.period}</small>
@@ -508,6 +539,17 @@ function Site({ d, path }: { d: Data; path: string }) {
         <h1>
           Research<span>.</span>
         </h1>
+        <div className="actions filters">
+          {["All", "Ongoing", "Completed"].map((x) => (
+            <button
+              key={x}
+              aria-pressed={stage === x}
+              onClick={() => changeStage(x)}
+            >
+              {x}
+            </button>
+          ))}
+        </div>
         {studies()}
         <section className="block">
           <h2>Manuscripts</h2>
@@ -550,6 +592,14 @@ function Site({ d, path }: { d: Data; path: string }) {
         {active && (
           <div>
             <p>{active.overview}</p>
+            {active.title.startsWith("Blender") && !search.length && !q && (
+              <p>
+                Sample renders coming soon.{" "}
+                <a href="#contact" className="textlink">
+                  Discuss a design <ArrowUpRight />
+                </a>
+              </p>
+            )}
             <Album
               items={media(d, active)}
               title={active.title}
@@ -587,10 +637,51 @@ function Site({ d, path }: { d: Data; path: string }) {
           Experience<span>.</span>
         </h1>
         <p className="intro">{s.bio}</p>
+        <div className="chapters">
+          <article>
+            <small>01 / Uva Province</small>
+            <h3>Growing up around agriculture</h3>
+            <p>
+              I grew up in school quarters near Bibile, where both my parents
+              taught. My father grew up farming in Padiyathalawa. At boarding
+              school, friends from Welimada and Kandeketiya told me about their
+              families’ potato fields and rice paddies. Those conversations
+              still shape the problems I choose to work on.
+            </p>
+          </article>
+          <article>
+            <small>02 / First commission</small>
+            <h3>From a drawing to a machine</h3>
+            <p>
+              My first paid design came from a university senior who wanted to
+              make interlocking blocks. I drew a screw-fed plastic molding
+              machine in SolidWorks. He built it and put it to use. Since then,
+              I have asked how someone in a workshop will actually build,
+              operate and maintain each design.
+            </p>
+          </article>
+          <article>
+            <small>03 / My direction</small>
+            <h3>Research and teaching</h3>
+            <p>
+              In a research methods class, I watched one lecturer work through
+              questions from food science, materials and mechatronics. I want to
+              teach that way and work with growers to test machinery that
+              reduces manual work while preserving crop quality.
+            </p>
+          </article>
+        </div>
+        <h2>Work experience</h2>
         {experience}
         <section className="block">
           <h2>Education</h2>
           <p>{s.education || defaults.education}</p>
+          <h3>Badulla Central College</h3>
+          <p>
+            GCE Advanced Level · Combined Mathematics, Physics and Chemistry
+          </p>
+          <h3>Uva Science College, Hali-Ela</h3>
+          <p>GCE Ordinary Level · 8 A grades and 1 B grade</p>
           {download}
         </section>
         {["certifications", "leadership"].map((t) => (
@@ -630,56 +721,22 @@ function Site({ d, path }: { d: Data; path: string }) {
     );
   else if (page === "desmen")
     body = (
-      <>
-        <small>Freelance engineering</small>
+      <section className="soon">
+        <small>DESMEN Solutions</small>
         <h1>
-          DESMEN Solutions<span>.</span>
+          Coming soon<span>.</span>
         </h1>
-        <p className="intro">{s.desmen_tagline}</p>
+        <p className="intro">
+          A dedicated portfolio for my design and engineering work is on the
+          way.
+        </p>
         <div className="actions">
+          <a className="btn" href="#projects">
+            View projects <ArrowRight />
+          </a>
           {contact}
-          <a className="btn line" href={whatsapp}>
-            WhatsApp <ArrowUpRight />
-          </a>
         </div>
-        <section className="block cards">
-          {[
-            [
-              "CAD & fabrication",
-              "3D parts, assemblies, manufacturing drawings and motion studies for machines and fixtures.",
-            ],
-            [
-              "Electronics & automation",
-              "Sensor selection, controller programming and prototype integration for connected devices.",
-            ],
-            [
-              "Software & IoT",
-              "Web applications and dashboards to monitor devices and manage workflows.",
-            ],
-          ].map(([t, desc]) => (
-            <div className="panel" key={t}>
-              <h3>{t}</h3>
-              <p>{desc}</p>
-            </div>
-          ))}
-        </section>
-        <section className="block">
-          <h2>Client collaborations</h2>
-          {d.desmen_projects.map((r) => (
-            <a key={r.id} className="study" href={"#desmen/" + r.id}>
-              <div>
-                <h3>{r.title}</h3>
-                <p>{r.description}</p>
-                <b>{r.technologies}</b>
-              </div>
-              <ArrowUpRight />
-            </a>
-          ))}
-          <a className="textlink" href="#projects">
-            Browse all projects <ArrowRight />
-          </a>
-        </section>
-      </>
+      </section>
     );
   else if (page === "gallery")
     body = (
@@ -731,6 +788,7 @@ function Site({ d, path }: { d: Data; path: string }) {
             ))}
           </nav>
           <div className="actions">
+            <Theme />
             <a className="cv" target="_blank" rel="noreferrer" href={cv}>
               View CV <ArrowUpRight size={16} />
             </a>
@@ -745,7 +803,9 @@ function Site({ d, path }: { d: Data; path: string }) {
           </div>
         </div>
       </div>
-      <main className={"wrap " + (page === "home" ? "" : "inner")}>{body}</main>
+      <main key={path} className={"wrap " + (page === "home" ? "" : "inner")}>
+        {body}
+      </main>
       <footer>
         <div className="wrap split">
           <div>
@@ -802,6 +862,9 @@ export default function App() {
   if (admin)
     return (
       <Suspense fallback={wait}>
+        <div className="wrap">
+          <Theme />
+        </div>
         <Admin />
       </Suspense>
     );
